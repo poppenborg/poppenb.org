@@ -48,6 +48,19 @@ The nav is the site name (links home), then Projects, plus Posts once a post is 
 - **Hidden rule:** while no non-draft post exists, `/posts/` is not linked anywhere and the landing page shows no posts section. Drafts never appear in a production build.
 - The post layout follows DESIGN.md: a "◂ Posts" back link, a tracked uppercase metadata block (Published, Reading time, Topics), a centered `— END —`, and then "Latest posts".
 
+### Site modes (on-demand lock)
+Requested by Leonard, 2026-12-07 (option "open / locked / closed switch"). One switch decides what is published, so the site can be taken out of view without touching code:
+
+| Mode | What visitors get |
+| --- | --- |
+| `open` (default) | The normal site. |
+| `locked` | Every page except imprint and privacy is encrypted with a password (StatiCrypt, AES-256, decrypted in the browser). Visitors see an on-brand password page with an optional "Remember me on this device for 30 days" (stored in localStorage). |
+| `closed` | Only a short "closed" notice, at `/` and for every other address, plus imprint and privacy. |
+
+- **Switching:** the repository variable `SITE_MODE` and the secret `SITE_PASSWORD` (at least 12 characters). Set the variable, then run the deploy workflow. Every deploy reads the variable, so a normal push never unlocks the site. Locked mode with no usable password fails the deploy instead of publishing.
+- Imprint and privacy stay public in every mode (legally required). Locked and closed mode publish no `/rss.xml` and no nav.
+- **What it does not protect:** the repository is public, so `src/content/` stays readable on GitHub. In locked mode, images, fonts and `og.png` stay public; only HTML is encrypted. Lock strength is the password's strength.
+
 ## Content model
 
 All content lives in `src/content/` and is read-only for Claude (the `protect.sh` hook is updated to guard `src/content/` instead of `content/`). Images live in `public/` or next to their entry.
@@ -70,7 +83,7 @@ Any missing fact renders as a visible `TODO` and is reported. Claude never write
 
 ## Technical
 
-- Astro 7 static build, TypeScript strict. No client framework. A small amount of plain JS only for the hook.
+- Astro 7 static build, TypeScript strict. No client framework. A small amount of plain JS only for the hook, and for the password page in locked mode (see Site modes).
 - **Hosting:** GitHub Pages, deployed by a GitHub Actions workflow on push to `main`, with poppenb.org as a custom domain over HTTPS.
 - **Analytics:** GoatCounter (cookieless, no consent banner). It must be disclosed on the privacy page.
 - RSS at `/rss.xml` (posts and projects). No sitemap.
@@ -102,3 +115,4 @@ Any missing fact renders as a visible `TODO` and is reported. Claude never write
 - [ ] Every page has a `noindex` robots meta tag, and no sitemap is published.
 - [ ] Every external link on every page opens in a new tab with `rel="noopener noreferrer"`, and no internal link does.
 - [ ] The site deploys from `main` to https://poppenb.org.
+- [ ] `SITE_MODE=locked` publishes no readable content except imprint and privacy, and `SITE_MODE=closed` publishes only the notice, imprint and privacy (`tests/site-mode.modes.spec.ts`).

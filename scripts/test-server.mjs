@@ -2,13 +2,19 @@
 // previews, so the tests run against what would be deployed.
 //   :4330  site: real content (src/content/)          -> dist/
 //   :4331  fixtures: real content plus src/fixtures/       -> dist-fixtures/
+//   :4332  locked: real content, SITE_MODE=locked          -> dist-locked/
+//   :4333  closed: real content, SITE_MODE=closed          -> dist-closed/
+// The locked and closed builds also run scripts/site-mode.mjs, as the deploy does.
 // Each build log is saved to test-logs/ so tests can check its warnings.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { TEST_PASSWORD } from '../tests/support/modes.mjs';
 
 export const SERVERS = [
-  { name: 'site', port: 4330, outDir: 'dist', env: {} },
-  { name: 'fixtures', port: 4331, outDir: 'dist-fixtures', env: { FIXTURES: '1' } },
+  { name: 'site', port: 4330, outDir: 'dist', env: { SITE_MODE: 'open' } },
+  { name: 'fixtures', port: 4331, outDir: 'dist-fixtures', env: { SITE_MODE: 'open', FIXTURES: '1' } },
+  { name: 'locked', port: 4332, outDir: 'dist-locked', env: { SITE_MODE: 'locked', SITE_PASSWORD: TEST_PASSWORD } },
+  { name: 'closed', port: 4333, outDir: 'dist-closed', env: { SITE_MODE: 'closed' } },
 ];
 
 mkdirSync('test-logs', { recursive: true });
@@ -21,8 +27,12 @@ const astro = 'node_modules/.bin/astro';
 
 for (const s of SERVERS) {
   const env = { ...process.env, ...s.env, OUT_DIR: s.outDir };
-  const build = spawnSync(astro, ['build'], { env, encoding: 'utf8' });
-  const log = (build.stdout ?? '') + (build.stderr ?? '');
+  let build = spawnSync(astro, ['build'], { env, encoding: 'utf8' });
+  let log = (build.stdout ?? '') + (build.stderr ?? '');
+  if (build.status === 0) {
+    build = spawnSync('node', ['scripts/site-mode.mjs'], { env, encoding: 'utf8' });
+    log += (build.stdout ?? '') + (build.stderr ?? '');
+  }
   writeFileSync(`test-logs/build-${s.name}.log`, log);
   process.stdout.write(`[test-server] ${s.name} build exited ${build.status}\n`);
   if (build.status !== 0) {

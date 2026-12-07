@@ -1,0 +1,58 @@
+---
+/** Everything inside <head>, shared by Base.astro and the site-mode gate (Gate.astro). */
+import { SITE } from '../config';
+
+interface Props {
+  fullTitle: string;
+  /** og:title. */
+  title: string;
+  siteName: string;
+  description?: string;
+  /** Social card image URL (absolute or root-relative). */
+  image?: string;
+  type?: 'website' | 'article';
+  /** Path for canonical and og:url. Defaults to the page's own path. */
+  path?: string;
+  /** Announce the RSS feed. Off on the gate, because the feed is not built in locked or closed mode. */
+  feed?: boolean;
+}
+
+const { fullTitle, title, siteName, description, image, type = 'website', path, feed = true } = Astro.props;
+const canonical = new URL(path ?? Astro.url.pathname, Astro.site);
+// Without a page image, the social card is the landing illustration
+// (public/og.png, rendered by scripts/og-image.mjs).
+const ogImage = new URL(image ?? '/og.png', Astro.site).href;
+const ogImageAlt = image ? undefined : 'Abstract illustration: a grid of rounded tiles in warm grey, glowing amber at the upper left.';
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#14130F" />
+<title>{fullTitle}</title>
+{description && <meta name="description" content={description} />}
+{/* The whole site stays out of search engines (SPEC.md "Technical"). */}
+<meta name="robots" content="noindex" />
+<link rel="canonical" href={canonical} />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+{feed && <link rel="alternate" type="application/rss+xml" title={siteName} href="/rss.xml" />}
+
+<meta property="og:type" content={type} />
+<meta property="og:site_name" content={siteName} />
+<meta property="og:title" content={title} />
+<meta property="og:url" content={canonical} />
+{description && <meta property="og:description" content={description} />}
+<meta property="og:image" content={ogImage} />
+{ogImageAlt && <meta property="og:image:alt" content={ogImageAlt} />}
+<meta name="twitter:card" content="summary_large_image" />
+
+{
+  SITE.goatcounter && (
+    <script
+      is:inline
+      data-goatcounter={`https://${SITE.goatcounter}.goatcounter.com/count`}
+      async
+      src="https://gc.zgo.at/count.js"
+    />
+  )
+}

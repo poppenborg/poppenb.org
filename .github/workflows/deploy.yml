@@ -1,5 +1,10 @@
 name: Deploy to GitHub Pages
 
+# To lock or close the site: set the repository variable SITE_MODE
+# (Settings > Secrets and variables > Actions > Variables) to open, locked or
+# closed, then run this workflow (Actions > Deploy to GitHub Pages > Run workflow).
+# Every deploy, including a normal push, reads the variable, so a push never
+# unlocks the site by accident. Locked mode also needs the secret SITE_PASSWORD.
 on:
   push:
     branches: [main]
@@ -17,6 +22,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      SITE_MODE: ${{ vars.SITE_MODE || 'open' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +34,12 @@ jobs:
       # Type check only. The Playwright suite (npm run check) stays local until content exists.
       - run: npx astro check
       - run: npm run build
+      # Applies SITE_MODE to dist/ (see scripts/site-mode.mjs). Fails, and so
+      # publishes nothing, if locked mode has no usable password.
+      - run: node scripts/site-mode.mjs
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+      - run: echo "Deployed in **${SITE_MODE}** mode." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -26,6 +26,7 @@
     "@playwright/test": "^1.63.0",
     "lighthouse": "^13.6.0",
     "playwright": "^1.63.0",
+    "staticrypt": "^3.5.4",
     "typescript": "^5.9.3",
     "yaml": "^2.9.1"
   }
