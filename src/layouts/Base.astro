@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import { SITE } from '../config';
 import { getPosts, getSiteText } from '../lib/content';
+import Head from '../components/Head.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 
@@ -21,47 +22,12 @@ const hasPosts = (await getPosts()).length > 0;
 const siteName = home?.data.name ?? SITE.domain;
 const fullTitle = title ? `${title} · ${siteName}` : siteName;
 const desc = description ?? home?.data.description;
-const canonical = new URL(Astro.url.pathname, Astro.site);
-// Without a page image, the social card is the landing illustration
-// (public/og.png, rendered by scripts/og-image.mjs).
-const ogImage = new URL(image ?? '/og.png', Astro.site).href;
-const ogImageAlt = image ? undefined : 'Abstract illustration: a grid of rounded tiles in warm grey, glowing amber at the upper left.';
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#14130F" />
-    <title>{fullTitle}</title>
-    {desc && <meta name="description" content={desc} />}
-    {/* The whole site stays out of search engines (SPEC.md "Technical"). */}
-    <meta name="robots" content="noindex" />
-    <link rel="canonical" href={canonical} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="alternate" type="application/rss+xml" title={siteName} href="/rss.xml" />
-
-    <meta property="og:type" content={type} />
-    <meta property="og:site_name" content={siteName} />
-    <meta property="og:title" content={title ?? siteName} />
-    <meta property="og:url" content={canonical} />
-    {desc && <meta property="og:description" content={desc} />}
-    <meta property="og:image" content={ogImage} />
-    {ogImageAlt && <meta property="og:image:alt" content={ogImageAlt} />}
-    <meta name="twitter:card" content="summary_large_image" />
-
-    {
-      SITE.goatcounter && (
-        <script
-          is:inline
-          data-goatcounter={`https://${SITE.goatcounter}.goatcounter.com/count`}
-          async
-          src="https://gc.zgo.at/count.js"
-        />
-      )
-    }
+    <Head fullTitle={fullTitle} title={title ?? siteName} siteName={siteName} description={desc} image={image} type={type} />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
