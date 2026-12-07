@@ -7,6 +7,9 @@ dist/
 .idea/
 shots/
 dist-fixtures/
+dist-locked/
+dist-closed/
 test-logs/
 test-results/
 playwright-report/
+.site-mode-*/

@@ -1,0 +1,161 @@
+---
+/**
+ * The gate: built only in locked and closed mode (SPEC.md "Site modes"), at
+ * /site-gate/. scripts/site-mode.mjs then uses it as the closed notice, or as
+ * the StatiCrypt template that wraps every encrypted page. In open mode no
+ * page is built here.
+ *
+ * In the locked view, the /*[|name|]*\/0 markers are StatiCrypt placeholders,
+ * filled per page when the page is encrypted. Keep them inside is:inline
+ * scripts so Astro leaves them untouched.
+ */
+import Gate from '../layouts/Gate.astro';
+import { GATE_PATH, SITE_MODE } from '../lib/site-mode.mjs';
+
+export function getStaticPaths() {
+  return SITE_MODE === 'open' ? [] : [{ params: { gate: GATE_PATH } }];
+}
+
+/** How long "Remember me" keeps a visitor unlocked; scripts/site-mode.mjs passes the same to StatiCrypt. */
+export const REMEMBER_DAYS = 30;
+const locked = SITE_MODE === 'locked';
+---
+
+{
+  locked ? (
+    <Gate title="Locked">
+      <script is:inline slot="head">document.documentElement.classList.add('js');</script>
+      <div class="gate-body" data-pending>
+        <p class="label">Private for now</p>
+        <h1>This site is locked.</h1>
+        <p class="lede">It's open to invited readers only. If you were given the password, you're one step away.</p>
+        <form id="gate-form" class="gate-form" action="#" method="post">
+          <label class="label" for="gate-password">Password</label>
+          <div class="row">
+            <input id="gate-password" name="password" type="password" autocomplete="current-password" required />
+            <button type="submit">Unlock</button>
+          </div>
+          <label class="remember" id="gate-remember-label" hidden>
+            <input id="gate-remember" type="checkbox" name="remember" />
+            Remember me on this device for {REMEMBER_DAYS} days
+          </label>
+          <p id="gate-error" class="error" role="alert" aria-live="assertive"></p>
+        </form>
+      </div>
+      <noscript>
+        <p class="lede">Unlocking needs JavaScript: the pages are decrypted in your browser.</p>
+      </noscript>
+      <script is:inline>
+        const staticryptInitiator = /*[|js_staticrypt|]*/ 0;
+        const isRememberEnabled = /*[|is_remember_enabled|]*/ 0,
+          staticryptConfig = /*[|staticrypt_config|]*/ 0;
+        const staticrypt = staticryptInitiator.init(staticryptConfig, {
+          rememberExpirationKey: 'staticrypt_expiration',
+          rememberPassphraseKey: 'staticrypt_passphrase',
+          replaceHtmlCallback: null,
+          clearLocalStorageCallback: null,
+        });
+        const $ = (id) => document.getElementById(id);
+        window.onload = async () => {
+          const { isSuccessful } = await staticrypt.handleDecryptOnLoad();
+          if (isSuccessful) return;
+          if (isRememberEnabled) $('gate-remember-label').hidden = false;
+          document.querySelector('.gate-body').removeAttribute('data-pending');
+          $('gate-password').focus();
+        };
+        $('gate-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          $('gate-error').textContent = '';
+          const { isSuccessful } = await staticrypt.handleDecryptionOfPage($('gate-password').value, $('gate-remember').checked);
+          if (!isSuccessful) {
+            $('gate-error').textContent = "That password didn't work. Try again?";
+            $('gate-password').select();
+          }
+        });
+      </script>
+    </Gate>
+  ) : (
+    <Gate title="Closed">
+      <div class="gate-body">
+        <p class="label">Closed for now</p>
+        <h1>Out of print, for the moment.</h1>
+        <p class="lede">The site is offline for a while. Nothing is broken; it's on purpose. Please come back later.</p>
+      </div>
+    </Gate>
+  )
+}
+
+<style>
+  :global(html.js) [data-pending] {
+    visibility: hidden;
+  }
+  .gate-body > .label {
+    margin: 0;
+  }
+  h1 {
+    margin: 0.4rem 0 var(--space-3);
+    font-size: clamp(2.6rem, 1.9rem + 3.6vw, 4rem);
+    line-height: 1;
+    text-wrap: balance;
+  }
+  .lede {
+    margin: 0 0 var(--space-4);
+    color: var(--muted);
+  }
+  .gate-form {
+    display: grid;
+    gap: var(--space-1);
+    max-width: 26rem;
+  }
+  .row {
+    display: flex;
+    gap: var(--space-1);
+  }
+  input[type='password'] {
+    flex: 1;
+    min-width: 0;
+    padding: 0.55rem 0.75rem;
+    font: inherit;
+    font-size: 1rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+  }
+  input[type='password']:hover {
+    border-color: var(--muted);
+  }
+  button {
+    padding: 0.55rem 1rem;
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 560;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--bg);
+    background: var(--accent);
+    border: 0;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+  .remember {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .remember[hidden] {
+    display: none;
+  }
+  .remember input {
+    accent-color: var(--accent);
+    margin: 0;
+  }
+  .error {
+    min-height: 1.65em;
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--accent);
+  }
+</style>
